@@ -1,9 +1,9 @@
 #!/system/bin/sh
-# ExpertRAW_r8q v1.0.0 - installer helper
+# ExpertRAW_r8q v1.0.1-alpha - installer helper
 command -v ui_print >/dev/null 2>&1 || ui_print() { echo "$@"; }
 command -v abort >/dev/null 2>&1 || abort() { echo "$@"; exit 1; }
 
-ui_print "- Installing ExpertRAW_r8q v1.0.0"
+ui_print "- Installing ExpertRAW_r8q v1.0.1-alpha"
 ui_print "  by Gagan (gagzr) | credits: rsta (t.me/s20feoneui95), ShortEnigma0"
 
 ABI=$(getprop ro.product.cpu.abi 2>/dev/null)

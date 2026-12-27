@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# ExpertRAW_r8q v1.0.0 - Cross-ROM early boot fixes (runs before zygote starts)
+# ExpertRAW_r8q v1.0.1-alpha - Cross-ROM early boot fixes (runs before zygote starts)
 MODDIR=${0%/*}
 LOG="$MODDIR/boot.log"
 STATE="$MODDIR/runtime.state"
@@ -25,8 +25,57 @@ cfg_get() {
   ' "$CFG" 2>/dev/null
 }
 
+detect_root_mgr() {
+  if [ -x /data/adb/ksud ] || [ -x /data/adb/ksu/bin/ksud ]; then
+    echo "ksu"
+  elif [ -x /data/adb/ap/bin/apd ] || [ -x /data/adb/apd ]; then
+    echo "apatch"
+  elif [ -x /data/adb/magisk/magisk ] || [ -x /data/adb/magisk/magisk64 ] || command -v magisk >/dev/null 2>&1; then
+    echo "magisk"
+  else
+    echo "unknown"
+  fi
+}
+
+find_resetprop() {
+  for RP_CAND in /data/adb/ksu/bin/resetprop /data/adb/ap/bin/resetprop /system/bin/resetprop /sbin/resetprop; do
+    if [ -x "$RP_CAND" ]; then
+      echo "$RP_CAND"
+      return 0
+    fi
+  done
+  RP_CMD=$(command -v resetprop 2>/dev/null)
+  if [ -n "$RP_CMD" ] && [ -x "$RP_CMD" ]; then
+    echo "$RP_CMD"
+    return 0
+  fi
+  for M_CAND in /data/adb/magisk/magisk /data/adb/magisk/magisk64; do
+    if [ -x "$M_CAND" ]; then
+      echo "$M_CAND resetprop"
+      return 0
+    fi
+  done
+  M_CMD=$(command -v magisk 2>/dev/null)
+  if [ -n "$M_CMD" ] && [ -x "$M_CMD" ]; then
+    echo "$M_CMD resetprop"
+    return 0
+  fi
+  for K_CAND in /data/adb/ksud /data/adb/ksu/bin/ksud; do
+    if [ -x "$K_CAND" ]; then
+      echo "$K_CAND resetprop"
+      return 0
+    fi
+  done
+  return 1
+}
+
+extract_ff_val() {
+  sed -n "s/.*<$FF_KEY>\([^<]*\)<\/$FF_KEY>.*/\1/p" "$1" 2>/dev/null | head -n 1
+}
+
 : > "$LOG"
-log "post_fs_data_start version=v1.0.0"
+ROOT_MGR=$(detect_root_mgr)
+log "post_fs_data_start version=v1.0.1-alpha mgr=$ROOT_MGR"
 
 FORCE_MODEL=$(cfg_get FORCE_MODEL)
 FORCE_PV=$(cfg_get FORCE_PLATFORM_VERSION)
@@ -37,7 +86,7 @@ SDK=$(getprop ro.build.version.sdk 2>/dev/null)
 ONEUI=$(getprop ro.build.version.oneui 2>/dev/null)
 case "$SDK" in ''|*[!0-9]*) SDK=0 ;; esac
 case "$ONEUI" in ''|*[!0-9]*) ONEUI=0 ;; esac
-log "rom_detect sdk=$SDK oneui=$ONEUI sys_name=$(getprop ro.product.system.name 2>/dev/null) cur_prod=$(getprop ro.product.product.name 2>/dev/null)"
+log "rom_detect sdk=$SDK oneui=$ONEUI sys_name=$(getprop ro.product.system.name 2>/dev/null) cur_prod=$(getprop ro.product.product.name 2>/dev/null) vendor_dev=$(getprop ro.product.vendor.device 2>/dev/null) unica=$(getprop ro.unica.version 2>/dev/null)"
 
 # 1) Cross-ROM model spoof: auto-detect base Samsung model from system/system_ext/device
 #    instead of hardcoding dm1qxxx (supports S22/S23/S24/S25/S26/Fold/Flip One UI ports).
@@ -76,21 +125,21 @@ fi
 if [ "$MODEL_SRC" = "already_supported" ]; then
   log "prop_model src=$MODEL_SRC val=$TARGET_MODEL"
 else
-  RP=/data/adb/ksu/bin/resetprop
-  if [ -x "$RP" ]; then
-    "$RP" ro.product.product.name "$TARGET_MODEL" >> "$LOG" 2>&1
+  RP=$(find_resetprop)
+  if [ -n "$RP" ]; then
+    $RP ro.product.product.name "$TARGET_MODEL" >> "$LOG" 2>&1
     rc=$?
     val=$(getprop ro.product.product.name 2>/dev/null)
     if [ "$val" != "$TARGET_MODEL" ]; then
-      "$RP" -n ro.product.product.name "$TARGET_MODEL" >> "$LOG" 2>&1
+      $RP -n ro.product.product.name "$TARGET_MODEL" >> "$LOG" 2>&1
       rc2=$?
       val=$(getprop ro.product.product.name 2>/dev/null)
-      log "prop_model src=$MODEL_SRC rc=$rc/$rc2 val=${val:-empty}"
+      log "prop_model src=$MODEL_SRC rp=$RP rc=$rc/$rc2 val=${val:-empty}"
     else
-      log "prop_model src=$MODEL_SRC rc=$rc val=$val"
+      log "prop_model src=$MODEL_SRC rp=$RP rc=$rc val=$val"
     fi
   else
-    log "prop_resetprop_missing target=$TARGET_MODEL"
+    log "prop_resetprop_missing mgr=$ROOT_MGR target=$TARGET_MODEL"
   fi
 fi
 
@@ -121,34 +170,71 @@ FF_STATE=skipped
 if [ -z "$FF_VAL" ]; then
   log "ff_skipped unsupported_sdk=$SDK oneui=$ONEUI"
 elif [ -f "$FF_SRC" ]; then
+  HAS_FF_TAG=0
+  CUR_FF=""
   if grep -q "<$FF_KEY>" "$FF_SRC" 2>/dev/null; then
-    CUR_FF=$(sed -n "s/.*<$FF_KEY>\([^<]*\)<\/$FF_KEY>.*/\1/p" "$FF_SRC" | head -n 1)
+    HAS_FF_TAG=1
+    CUR_FF=$(extract_ff_val "$FF_SRC")
+  fi
+  WANT_MINOR=$(echo "$FF_VAL" | awk -F. '{print $2}')
+  CUR_MINOR=$(echo "$CUR_FF" | awk -F. '{print $2}')
+  FF_NEEDS_PATCH=1
+  if [ "$HAS_FF_TAG" = "1" ]; then
+    if [ -n "$FORCE_PV" ]; then
+      [ "$CUR_FF" = "$FF_VAL" ] && FF_NEEDS_PATCH=0
+    elif [ -n "$CUR_FF" ] && [ -n "$WANT_MINOR" ] && [ "$CUR_MINOR" = "$WANT_MINOR" ]; then
+      FF_NEEDS_PATCH=0
+    fi
+  fi
+  if [ "$FF_NEEDS_PATCH" = "0" ]; then
     log "ff_already_ok val=$CUR_FF branch=$ROM_BRANCH"
     FF_STATE="existing:$CUR_FF"
   else
     TMP="$FF_OUT.tmp.$$"
     rm -f "$TMP"
+    if [ "$HAS_FF_TAG" = "1" ]; then
+      log "ff_replacing_existing old=${CUR_FF:-empty} new=$FF_VAL branch=$ROM_BRANCH"
+    fi
     if awk -v pv_key="$FF_KEY" -v pv_val="$FF_VAL" '
-      /<\/SecFloatingFeatureSet>/ {
-        print "    <" pv_key ">" pv_val "</" pv_key ">"
+      index($0, "<" pv_key ">") && index($0, "</" pv_key ">") {
+        if (!found) {
+          print "    <" pv_key ">" pv_val "</" pv_key ">"
+          found=1
+        }
+        next
+      }
+      index($0, "</SecFloatingFeatureSet>") {
+        if (!found) {
+          print "    <" pv_key ">" pv_val "</" pv_key ">"
+          found=1
+        }
       }
       { print }
-    ' "$FF_SRC" > "$TMP" 2>>"$LOG" && grep -q "<$FF_KEY>" "$TMP"; then
-      chown 0:0 "$TMP" 2>/dev/null
-      chmod 0644 "$TMP"
-      chcon u:object_r:system_file:s0 "$TMP" 2>>"$LOG" || log "ff_chcon_failed"
-      mv -f "$TMP" "$FF_OUT"
-      if mount --bind "$FF_OUT" "$FF_SRC" 2>>"$LOG"; then
-        if grep -q "<$FF_KEY>" "$FF_SRC" 2>/dev/null; then
-          log "ff_mounted pv=$FF_VAL branch=$ROM_BRANCH${FF_NOTE:+ note=$FF_NOTE}"
-          FF_STATE="mounted:$FF_VAL"
+    ' "$FF_SRC" > "$TMP" 2>>"$LOG"; then
+      FF_CNT=$(grep -c "<$FF_KEY>" "$TMP" 2>/dev/null)
+      NEW_FF=$(extract_ff_val "$TMP")
+      if [ "$FF_CNT" = "1" ] && [ "$NEW_FF" = "$FF_VAL" ]; then
+        chown 0:0 "$TMP" 2>/dev/null
+        chmod 0644 "$TMP"
+        chcon u:object_r:system_file:s0 "$TMP" 2>>"$LOG" || log "ff_chcon_failed"
+        mv -f "$TMP" "$FF_OUT"
+        if mount --bind "$FF_OUT" "$FF_SRC" 2>>"$LOG"; then
+          VERIFY_FF=$(extract_ff_val "$FF_SRC")
+          if [ "$VERIFY_FF" = "$FF_VAL" ]; then
+            log "ff_mounted pv=$FF_VAL prev=${CUR_FF:-absent} branch=$ROM_BRANCH${FF_NOTE:+ note=$FF_NOTE}"
+            FF_STATE="mounted:$FF_VAL"
+          else
+            log "ff_mount_verify_failed actual=${VERIFY_FF:-empty} expected=$FF_VAL"
+            FF_STATE="verify_failed"
+          fi
         else
-          log "ff_mount_verify_failed"
-          FF_STATE="verify_failed"
+          log "ff_mount_failed"
+          FF_STATE="mount_failed"
         fi
       else
-        log "ff_mount_failed"
-        FF_STATE="mount_failed"
+        log "ff_inject_verify_failed count=${FF_CNT:-0} val=${NEW_FF:-empty} expected=$FF_VAL"
+        rm -f "$TMP"
+        FF_STATE="inject_failed"
       fi
     else
       log "ff_inject_failed"

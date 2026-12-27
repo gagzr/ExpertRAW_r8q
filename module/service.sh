@@ -1,11 +1,12 @@
 #!/system/bin/sh
-# ExpertRAW_r8q v1.0.0 (cross-ROM One UI 8-9.x, binary-free)
+# ExpertRAW_r8q v1.0.1-alpha (cross-ROM One UI 8-9.x, binary-free)
 MODDIR=${0%/*}
 SRC="$MODDIR/files/expertraw_r8q.apk"
 DST=/data/local/tmp/expertraw_r8q.apk
 LOG="$MODDIR/boot.log"
 STATE="$MODDIR/runtime.state"
 CFG="$MODDIR/config.prop"
+FF_KEY=SEC_FLOATING_FEATURE_CAMERA_CONFIG_GALAXYRAW_PLATFORM_VERSION
 PKG=com.samsung.android.app.galaxyraw
 
 # Known APK identities (lowercase SHA-256)
@@ -35,16 +36,68 @@ sha_file() {
   sha256sum "$1" 2>/dev/null | awk '{print $1}' | tr 'A-F' 'a-f'
 }
 
+detect_root_mgr() {
+  if [ -x /data/adb/ksud ] || [ -x /data/adb/ksu/bin/ksud ]; then
+    echo "ksu"
+  elif [ -x /data/adb/ap/bin/apd ] || [ -x /data/adb/apd ]; then
+    echo "apatch"
+  elif [ -x /data/adb/magisk/magisk ] || [ -x /data/adb/magisk/magisk64 ] || command -v magisk >/dev/null 2>&1; then
+    echo "magisk"
+  else
+    echo "unknown"
+  fi
+}
+
+find_resetprop() {
+  for RP_CAND in /data/adb/ksu/bin/resetprop /data/adb/ap/bin/resetprop /system/bin/resetprop /sbin/resetprop; do
+    if [ -x "$RP_CAND" ]; then
+      echo "$RP_CAND"
+      return 0
+    fi
+  done
+  RP_CMD=$(command -v resetprop 2>/dev/null)
+  if [ -n "$RP_CMD" ] && [ -x "$RP_CMD" ]; then
+    echo "$RP_CMD"
+    return 0
+  fi
+  for M_CAND in /data/adb/magisk/magisk /data/adb/magisk/magisk64; do
+    if [ -x "$M_CAND" ]; then
+      echo "$M_CAND resetprop"
+      return 0
+    fi
+  done
+  M_CMD=$(command -v magisk 2>/dev/null)
+  if [ -n "$M_CMD" ] && [ -x "$M_CMD" ]; then
+    echo "$M_CMD resetprop"
+    return 0
+  fi
+  for K_CAND in /data/adb/ksud /data/adb/ksu/bin/ksud; do
+    if [ -x "$K_CAND" ]; then
+      echo "$K_CAND resetprop"
+      return 0
+    fi
+  done
+  return 1
+}
+
 apply_policy() {
   [ -f "$MODDIR/sepolicy.rule" ] || return 0
   for K in /data/adb/ksud /data/adb/ksu/bin/ksud; do
     if [ -x "$K" ]; then
       if "$K" sepolicy apply "$MODDIR/sepolicy.rule" >/dev/null 2>&1; then
-        log "sepolicy_applied"
+        log "sepolicy_applied via=$K"
         return 0
       fi
     fi
   done
+  MP=$(command -v magiskpolicy 2>/dev/null)
+  if [ -n "$MP" ] && [ -x "$MP" ]; then
+    if "$MP" --live --apply "$MODDIR/sepolicy.rule" >/dev/null 2>&1; then
+      log "sepolicy_applied via=$MP"
+      return 0
+    fi
+  fi
+  log "sepolicy_manager_handled mgr=$(detect_root_mgr)"
   return 0
 }
 
@@ -66,32 +119,41 @@ apply_model_prop() {
   if [ "$val" = "$TARGET" ]; then
     return 0
   fi
-  for RP in /data/adb/ksu/bin/resetprop /data/adb/ksud; do
-    if [ -x "$RP" ]; then
-      if [ "$RP" = "/data/adb/ksud" ]; then
-        "$RP" resetprop ro.product.product.name "$TARGET" >> "$LOG" 2>&1
-      else
-        "$RP" ro.product.product.name "$TARGET" >> "$LOG" 2>&1
-      fi
-      val=$(getprop ro.product.product.name 2>/dev/null)
-      if [ "$val" = "$TARGET" ]; then
-        log "prop_model_reapplied val=$val"
-        return 0
-      fi
-      if [ "$RP" = "/data/adb/ksud" ]; then
-        "$RP" resetprop -n ro.product.product.name "$TARGET" >> "$LOG" 2>&1
-      else
-        "$RP" -n ro.product.product.name "$TARGET" >> "$LOG" 2>&1
-      fi
-      val=$(getprop ro.product.product.name 2>/dev/null)
-      if [ "$val" = "$TARGET" ]; then
-        log "prop_model_reapplied_direct val=$val"
-        return 0
-      fi
+  RP=$(find_resetprop)
+  if [ -n "$RP" ]; then
+    $RP ro.product.product.name "$TARGET" >> "$LOG" 2>&1
+    val=$(getprop ro.product.product.name 2>/dev/null)
+    if [ "$val" = "$TARGET" ]; then
+      log "prop_model_reapplied rp=$RP val=$val"
+      return 0
     fi
-  done
-  log "prop_model_failed target=$TARGET val=${val:-empty}"
+    $RP -n ro.product.product.name "$TARGET" >> "$LOG" 2>&1
+    val=$(getprop ro.product.product.name 2>/dev/null)
+    if [ "$val" = "$TARGET" ]; then
+      log "prop_model_reapplied_direct rp=$RP val=$val"
+      return 0
+    fi
+  fi
+  log "prop_model_failed mgr=$(detect_root_mgr) target=$TARGET val=${val:-empty}"
   return 1
+}
+
+check_ff_after_boot() {
+  EXPECT_FF=""
+  FF_ST=""
+  if [ -f "$STATE" ]; then
+    EXPECT_FF=$(awk -F= '$1=="FF_VAL" {print $2; exit}' "$STATE" 2>/dev/null)
+    FF_ST=$(awk -F= '$1=="FF_STATE" {print $2; exit}' "$STATE" 2>/dev/null)
+  fi
+  case "$FF_ST" in
+    existing:*) EXPECT_FF="${FF_ST#existing:}" ;;
+  esac
+  NOW_FF=$(sed -n "s/.*<$FF_KEY>\([^<]*\)<\/$FF_KEY>.*/\1/p" /system/etc/floating_feature.xml 2>/dev/null | head -n 1)
+  if [ -n "$EXPECT_FF" ] && [ "$NOW_FF" != "$EXPECT_FF" ]; then
+    log "ff_overwritten_after_pfd val=${NOW_FF:-missing} expected=$EXPECT_FF"
+  else
+    log "ff_boot_check val=${NOW_FF:-missing} expected=${EXPECT_FF:-none}"
+  fi
 }
 
 verify_bundled() {
@@ -208,7 +270,8 @@ detect_mode() {
     "$R8Q_PATCHED_PRE_ND_SHA") MODE=r8q_patched_pre_nd ;;
     *) MODE=unsupported ;;
   esac
-  log "installed_sha=$SHA size=$(stat -c %s "$B" 2>/dev/null) mode=$MODE"
+  VER=$(dumpsys package "$PKG" 2>/dev/null | sed -n 's/.*versionName=//p' | head -n 1)
+  log "installed_sha=$SHA ver=${VER:-unknown} size=$(stat -c %s "$B" 2>/dev/null) mode=$MODE"
   return 0
 }
 
@@ -320,8 +383,9 @@ handle_installed() {
 apply_policy
 wait_boot
 apply_model_prop
+check_ff_after_boot
 verify_bundled
-log "boot_ok version=v1.0.0"
+log "boot_ok version=v1.0.1-alpha mgr=$(detect_root_mgr) model=$(getprop ro.product.product.name 2>/dev/null)"
 
 handle_installed
 LAST_Z=$(pidof zygote64 2>/dev/null | awk '{print $1}')
