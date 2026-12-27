@@ -1,0 +1,25 @@
+# Never commit proprietary binaries, keys, or runtime artifacts
+*.apk
+*.apkm
+*.xapk
+*.so
+*.dex
+*.jar
+*.keystore
+*.jks
+*.idsig
+*.dng
+*.jpg
+*.jpeg
+*.png
+
+# Module runtime / build outputs
+dist/
+boot.log
+runtime.state
+ff_floating_feature.xml
+cache/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

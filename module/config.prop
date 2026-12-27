@@ -1,0 +1,19 @@
+# ExpertRAW_r8q v1.0.0 - optional cross-ROM overrides
+# Leave entries commented out for automatic ROM detection.
+#
+# Override spoofed ro.product.product.name (auto-read from ro.product.system.name /
+# system_ext.name / device when current value is unsupported like r8qxx or qssi).
+# Note: The companion r8q-patched 6.0.02.8 APK patches diamond/dm1q/galaxyraw-feature.xml,
+# so set FORCE_MODEL=dm1qxxx when running that APK on a non-dm1q port (e.g., e3q/pa3q).
+#FORCE_MODEL=dm1qxxx
+#
+# Override SEC_FLOATING_FEATURE_CAMERA_CONFIG_GALAXYRAW_PLATFORM_VERSION
+# (auto-mapped by SDK/One UI: SDK 37 / One UI 9.x -> 17.06.01 [verified];
+#  SDK 36 / One UI 8.5 -> 16.05.01, One UI 8.0 -> 16.01.01 [unverified best-effort]).
+#FORCE_PLATFORM_VERSION=17.06.01
+#
+# Vendor CHI HAL multiFrameEv patch mode:
+#   auto          = fast-path known SHA, else cache hit, else dynamic pattern-scan/patch
+#   force_pattern = skip prebuilt .so fast-path and run chi_patch.sh pattern scanner
+#   off           = do not bind-mount or patch com.qti.chi.override.so
+#FORCE_CHI_PATCH=auto

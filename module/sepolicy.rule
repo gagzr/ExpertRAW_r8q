@@ -1,0 +1,19 @@
+allow platform_app sec_data_file dir { open }
+allow platform_app sec_data_file dir { read }
+allow platform_app sec_data_file dir { write }
+allow platform_app sec_data_file dir { getattr }
+allow platform_app sec_data_file dir { setattr }
+allow platform_app sec_data_file dir { search }
+allow platform_app sec_data_file dir { add_name }
+allow platform_app sec_data_file dir { remove_name }
+allow platform_app sec_data_file dir { create }
+allow platform_app sec_data_file dir { rmdir }
+allow platform_app sec_data_file dir { ioctl }
+allow platform_app sec_data_file dir { lock }
+allow platform_app sec_data_file dir { append }
+allow platform_app sec_data_file dir { map }
+allow platform_app sec_data_file dir { reparent }
+allow platform_app sec_data_file dir { rename }
+allow platform_app sec_data_file file { open read write getattr setattr create unlink append ioctl lock map rename }
+allow platform_app sec_data_file lnk_file { open read getattr }
+allow platform_app system_data_root_file dir { search getattr }
