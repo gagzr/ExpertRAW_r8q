@@ -56,4 +56,6 @@ python3 scripts/build_module.py
 
 *AI tools were used to assist with the development and fine-tuning of this project.*
 
-No proprietary APKs or vendor `.so` binaries are bundled. Nothing on `/system` or `/vendor` is permanently modified.
+Samsung firmware components remain the property of Samsung.
+
+This project is not affiliated with or endorsed by Samsung.
