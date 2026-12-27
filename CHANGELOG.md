@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.2-alpha — 2026-12-28
+- **`floating_feature.xml` coexistence (`post-mount.sh`):** Added a KernelSU / BakaSU / ReSukiSU / APatch `post-mount.sh` safeguard that runs after all modules' `post-fs-data.sh` and magic-mount overlays, before zygote. If another module (e.g. `fullaodenable`) replaced or hid `/system/etc/floating_feature.xml`, it re-injects `GALAXYRAW_PLATFORM_VERSION` into the *current* file (preserving the other module's changes such as Full AOD flags), bind-mounts `ff_post_mount.xml`, updates `FF_STATE=mounted_pm:<val>`, and is validated by `service.sh` `check_ff_after_boot()`.
+- Updated `customize.sh` permissions/cleanup and `scripts/build_module.py` exclusion for `ff_post_mount.xml`.
+
 ## v1.0.1-alpha — 2026-12-27 (updated 2026-12-28)
 - **Companion APK `v3.7` recognition (`service.sh`):** Added `R8Q_PATCHED_V37_SHA` (`fa092f78c02288b37a1a98b4b4623a2242ce9cee7f754577a3ffc7dff8875fa5`) alongside `v3.4`–`v3.2`/`pre_nd`. The `v3.7` build removes the `CamCapability.c == "1"` single-frame block in `ExpertRawPhotoMaker.isSingleFrameCondition()` (enabling 16-frame stacking on front `IMX616`; `r8q`'s front AEC HAL still fires all 16 frames at `EV 0` without `-4/-2` bracketing) and balances `USM_EXT_ExpertRaw_Default` uniformly to `3.0 / 1.5` across center, corners, and all ISO `0–2500` entries (replacing the `4.0–6.0 / 3.0` default fallback shared by `IMX555_r8q`, `IMX616`, and `HI847`).
 - **Cross-root `resetprop` & Magisk installer:** Added quoted `run_resetprop` supporting KernelSU, BakaSU, ReSukiSU, APatch, `/system/bin`, `/sbin`, `PATH`, `magisk resetprop`, and `ksud resetprop`, plus `META-INF/com/google/android/update-binary` for Magisk v20.4+ flashing.

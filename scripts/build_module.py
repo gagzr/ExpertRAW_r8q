@@ -48,7 +48,7 @@ def main() -> int:
         for fn in sorted(fns):
             if fn.lower().endswith(BANNED_EXT):
                 raise RuntimeError(f"Refusing to bundle banned binary: {fn}")
-            if fn in ("boot.log", "runtime.state", "ff_floating_feature.xml"):
+            if fn in ("boot.log", "runtime.state", "ff_floating_feature.xml", "ff_post_mount.xml"):
                 continue
             full = os.path.join(dp, fn)
             arc = os.path.relpath(full, MOD_DIR).replace("\\", "/")

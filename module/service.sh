@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# ExpertRAW_r8q v1.0.1-alpha (cross-ROM, binary-free)
+# ExpertRAW_r8q v1.0.2-alpha (cross-ROM, binary-free)
 umask 022
 MODDIR=${0%/*}
 LOG="$MODDIR/boot.log"
@@ -182,8 +182,9 @@ check_ff_after_boot() {
   fi
   EXPECT_FF=""
   case "$FF_ST" in
-    mounted:*)  EXPECT_FF="${FF_ST#mounted:}" ;;
-    existing:*) EXPECT_FF="${FF_ST#existing:}" ;;
+    mounted:*)    EXPECT_FF="${FF_ST#mounted:}" ;;
+    mounted_pm:*) EXPECT_FF="${FF_ST#mounted_pm:}" ;;
+    existing:*)   EXPECT_FF="${FF_ST#existing:}" ;;
     *)
       log "ff_boot_check state=${FF_ST:-unknown} cnt=${NOW_CNT:-0} val=${NOW_FF:-missing}"
       return 0
@@ -360,7 +361,7 @@ apply_policy
 wait_boot
 apply_model_prop
 check_ff_after_boot
-log "boot_ok version=v1.0.1-alpha mgr=$(detect_root_mgr) model=$(getprop ro.product.product.name 2>/dev/null) policy_fail=$POLICY_FAIL"
+log "boot_ok version=v1.0.2-alpha mgr=$(detect_root_mgr) model=$(getprop ro.product.product.name 2>/dev/null) policy_fail=$POLICY_FAIL"
 
 handle_installed
 
