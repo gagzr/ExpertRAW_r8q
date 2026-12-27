@@ -1,6 +1,6 @@
-# ExpertRAW_r8q
+# Expert RAW for Samsung Galaxy S20FE 5G (r8q)
 
-Binary-free KernelSU / Magisk companion module for **Samsung Expert RAW `6.0.02.8`** on **Galaxy S20 FE 5G (`r8q`)** running One UI 8–9.x custom ROM ports.
+Working KernelSU / Magisk companion module for **Samsung Expert RAW `6.0.02.8`** on **Galaxy S20 FE 5G (`r8q`)** running One UI 8–9.x custom ROM ports.
 
 ## What it does
 - **Dynamic model spoof (`post-fs-data.sh`):** Auto-detects a supported Samsung model from `ro.product.system.name` / `system_ext.name` / `device` (fallback `dm1qxxx`) so Expert RAW passes its device check without hardcoding a single port.
@@ -8,8 +8,6 @@ Binary-free KernelSU / Magisk companion module for **Samsung Expert RAW `6.0.02.
 - **Dynamic CHI HAL patcher (`chi_patch.sh`):** Patches your device's stock `/vendor/lib64/hw/com.qti.chi.override.so` locally on first boot (~4s, pure `busybox`, no hardcoded offsets) to write `samsung.android.sensor.multiFrameEv`, fixing the dark `-4 EV` reference-frame bug. Cached by SHA-256 and safely skipped if a HAL doesn't match.
 - **APK SHA-256 check (`service.sh`):** Verifies the installed Expert RAW APK identity instead of blindly overlaying unknown builds.
 - **Permissions & SELinux (`service.sh`, `sepolicy.rule`):** Creates `/data/sec/camera/galaxyraw` and `/data/sec/log` (`2770`, `<uid>:vendor_secdir`) after FBE unlock and applies required SELinux rules.
-
-No proprietary APKs or vendor `.so` binaries are bundled. Nothing on `/system` or `/vendor` is permanently modified.
 
 ## Install
 1. **Companion APK:** A companion APK link will be added later — otherwise bring your own compatible `com.samsung.android.app.galaxyraw` **`6.0.02.8`** build *(One UI 8.x / SDK 36 requires a separate One UI 8.x APK branch)*.
@@ -35,9 +33,13 @@ python3 scripts/build_module.py
 ```
 
 ## Tested on
-- `r8q` · Unica `3.2.1` (One UI 9.0 / Android 17 / SDK 37, `dm1q` port) · BakaSU (`ksud 1.0.0`) · SELinux `Enforcing` (clean flash, all 4 cameras, Manual `S+ISO`, EV EXIF, ND Filter, Virtual Aperture, Astrophoto `Short`).
+- `r8q` · **Raito ROM** (One UI 9 Port for S20FE 5G · Android 17 / SDK 37, `dm1q` base) · BakaSU (`ksud 1.0.0`) · SELinux `Enforcing` (clean flash, all 4 cameras, Manual `S+ISO`, EV EXIF, ND Filter, Virtual Aperture, Astrophoto `Short`).
 - Other One UI 9.x ports and One UI 8.x (`SDK 36`) are auto-detected but untested.
 
 ## Credits
 - **rsta** — Original `rsta_ExpertRAW_r8q_v2.0` foundation (`sepolicy.rule`, `/data/sec` ownership design, `classes3.dex` maker/VA hooks, `va.r8q` shim, `MFP40` `blackLevel` patch, `libAstrophotoWrapper`, TFLite libs, base `libva_r8q.so`, and base `libarcsoft_swndfilter.so` stub).
 - **ShortEnigma0** — [expertraw-morphe-patches](https://github.com/ShortEnigma0/expertraw-morphe-patches) `v1.2.0` (Samsung signature compatibility & Disable post-processing patches).
+
+---
+
+No proprietary APKs or vendor `.so` binaries are bundled. Nothing on `/system` or `/vendor` is permanently modified.
