@@ -159,47 +159,30 @@ check_ff_after_boot() {
   if [ -f "$STATE" ]; then
     FF_ST=$(awk -F= '$1=="FF_STATE" {print $2; exit}' "$STATE" 2>/dev/null)
   fi
-  NOW_FF=$(awk -v pv_key="$FF_KEY" '
-    function trim(t) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", t); return t }
-    {
-      s = $0
-      while (length(s) > 0) {
-        if (in_cmt) {
-          p = index(s, "-->")
-          if (p == 0) break
-          s = substr(s, p + 3); in_cmt = 0; continue
-        }
-        if (in_tag) {
-          pc = index(s, "<!--")
-          pe = index(s, "</" pv_key ">")
-          if (pc > 0 && (pe == 0 || pc < pe)) {
-            buf = buf substr(s, 1, pc - 1); s = substr(s, pc + 4); in_cmt = 1; continue
-          }
-          if (pe == 0) { buf = buf s " "; break }
-          buf = buf substr(s, 1, pe - 1)
-          print trim(buf); exit
-        }
-        pc = index(s, "<!--")
-        po = match(s, "<" pv_key ">")
-        if (pc > 0 && (po == 0 || pc < po)) { s = substr(s, pc + 4); in_cmt = 1; continue }
-        if (po == 0) break
-        in_tag = 1; buf = ""; s = substr(s, po + RLENGTH)
-      }
-    }
-  ' /system/etc/floating_feature.xml 2>/dev/null)
+  . "$MODDIR/ff_xml.sh"
+  NOW_INFO=$(inspect_ff /system/etc/floating_feature.xml)
+  INS_RC=$?
+  NOW_CNT=0
+  NOW_FF=""
+  if [ "$INS_RC" -eq 0 ] && [ -n "$NOW_INFO" ]; then
+    NOW_CNT=$(echo "$NOW_INFO" | awk -F'\t' '{print $1}')
+    NOW_FF=$(echo "$NOW_INFO" | awk -F'\t' '{print $2}')
+  fi
   EXPECT_FF=""
   case "$FF_ST" in
     mounted:*)  EXPECT_FF="${FF_ST#mounted:}" ;;
     existing:*) EXPECT_FF="${FF_ST#existing:}" ;;
     *)
-      log "ff_boot_check state=${FF_ST:-unknown} val=${NOW_FF:-missing}"
+      log "ff_boot_check state=${FF_ST:-unknown} cnt=${NOW_CNT:-0} val=${NOW_FF:-missing}"
       return 0
       ;;
   esac
-  if [ -n "$EXPECT_FF" ] && [ "$NOW_FF" != "$EXPECT_FF" ]; then
-    log "ff_overwritten_after_pfd state=$FF_ST val=${NOW_FF:-missing} expected=$EXPECT_FF"
+  if [ "$INS_RC" -ne 0 ]; then
+    log "ff_overwritten_after_pfd state=$FF_ST err=${NOW_INFO:-parse_failed} expected=$EXPECT_FF"
+  elif [ -n "$EXPECT_FF" ] && { [ "$NOW_CNT" != "1" ] || [ "$NOW_FF" != "$EXPECT_FF" ]; }; then
+    log "ff_overwritten_after_pfd state=$FF_ST cnt=${NOW_CNT:-0} val=${NOW_FF:-missing} expected=$EXPECT_FF"
   else
-    log "ff_boot_check state=$FF_ST val=${NOW_FF:-missing}"
+    log "ff_boot_check state=$FF_ST cnt=${NOW_CNT:-0} val=${NOW_FF:-missing}"
   fi
 }
 
