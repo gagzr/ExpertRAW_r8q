@@ -9,6 +9,11 @@ Working KernelSU / Magisk companion module for **Samsung Expert RAW `6.0.02.8`**
 - **APK SHA-256 check (`service.sh`):** Verifies the installed Expert RAW APK identity instead of blindly overlaying unknown builds.
 - **Permissions & SELinux (`service.sh`, `sepolicy.rule`):** Creates `/data/sec/camera/galaxyraw` and `/data/sec/log` (`2770`, `<uid>:vendor_secdir`) after FBE unlock and applies required SELinux rules.
 
+## Screenshots
+| Viewfinder | Labs Menu | Virtual Aperture | ND Filter | Astrophoto |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/viewfinder.png" width="160" alt="Viewfinder" /> | <img src="docs/screenshots/labs.png" width="160" alt="Labs menu" /> | <img src="docs/screenshots/virtual-aperture.png" width="160" alt="Virtual Aperture" /> | <img src="docs/screenshots/nd-filter.png" width="160" alt="ND Filter" /> | <img src="docs/screenshots/astrophoto.png" width="160" alt="Astrophoto" /> |
+
 ## Install
 1. **Companion APK:** A companion APK link will be added later — otherwise bring your own compatible `com.samsung.android.app.galaxyraw` **`6.0.02.8`** build *(One UI 8.x / SDK 36 requires a separate One UI 8.x APK branch)*.
 2. **Module:** Flash `ExpertRAW_r8q-v1.0.0-module.zip` from [Releases](../../releases) in KernelSU / BakaSU / ReSukiSU / Magisk. *(Remove any older `expertraw_r8q_fix` test module first.)*
