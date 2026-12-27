@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/banner.jpg" alt="Samsung Expert RAW for Galaxy S20 FE 5G (r8q)" width="100%" />
+</p>
+
 # Expert RAW for Samsung Galaxy S20FE 5G (r8q)
 
 Makes **Samsung Expert RAW** work on the **Galaxy S20 FE 5G (`r8q`)** running One UI 8–9.x custom ROMs.

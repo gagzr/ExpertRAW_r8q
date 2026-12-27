@@ -13,6 +13,7 @@
 *.jpeg
 *.png
 !docs/screenshots/*.png
+!docs/banner.jpg
 
 # Module runtime / build outputs
 dist/
