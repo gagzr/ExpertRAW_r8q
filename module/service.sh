@@ -48,36 +48,52 @@ detect_root_mgr() {
   fi
 }
 
+RP_BIN=""
+RP_SUB=""
+
 find_resetprop() {
+  RP_BIN=""
+  RP_SUB=""
   for RP_CAND in /data/adb/ksu/bin/resetprop /data/adb/ap/bin/resetprop /system/bin/resetprop /sbin/resetprop; do
     if [ -x "$RP_CAND" ]; then
-      echo "$RP_CAND"
+      RP_BIN="$RP_CAND"
       return 0
     fi
   done
   RP_CMD=$(command -v resetprop 2>/dev/null)
   if [ -n "$RP_CMD" ] && [ -x "$RP_CMD" ]; then
-    echo "$RP_CMD"
+    RP_BIN="$RP_CMD"
     return 0
   fi
   for M_CAND in /data/adb/magisk/magisk /data/adb/magisk/magisk64; do
     if [ -x "$M_CAND" ]; then
-      echo "$M_CAND resetprop"
+      RP_BIN="$M_CAND"
+      RP_SUB="resetprop"
       return 0
     fi
   done
   M_CMD=$(command -v magisk 2>/dev/null)
   if [ -n "$M_CMD" ] && [ -x "$M_CMD" ]; then
-    echo "$M_CMD resetprop"
+    RP_BIN="$M_CMD"
+    RP_SUB="resetprop"
     return 0
   fi
   for K_CAND in /data/adb/ksud /data/adb/ksu/bin/ksud; do
     if [ -x "$K_CAND" ]; then
-      echo "$K_CAND resetprop"
+      RP_BIN="$K_CAND"
+      RP_SUB="resetprop"
       return 0
     fi
   done
   return 1
+}
+
+run_resetprop() {
+  if [ -n "$RP_SUB" ]; then
+    "$RP_BIN" "$RP_SUB" "$@"
+  else
+    "$RP_BIN" "$@"
+  fi
 }
 
 apply_policy() {
@@ -119,18 +135,18 @@ apply_model_prop() {
   if [ "$val" = "$TARGET" ]; then
     return 0
   fi
-  RP=$(find_resetprop)
-  if [ -n "$RP" ]; then
-    $RP ro.product.product.name "$TARGET" >> "$LOG" 2>&1
+  if find_resetprop; then
+    RP_DESC="$RP_BIN${RP_SUB:+ $RP_SUB}"
+    run_resetprop ro.product.product.name "$TARGET" >> "$LOG" 2>&1
     val=$(getprop ro.product.product.name 2>/dev/null)
     if [ "$val" = "$TARGET" ]; then
-      log "prop_model_reapplied rp=$RP val=$val"
+      log "prop_model_reapplied rp=$RP_DESC val=$val"
       return 0
     fi
-    $RP -n ro.product.product.name "$TARGET" >> "$LOG" 2>&1
+    run_resetprop -n ro.product.product.name "$TARGET" >> "$LOG" 2>&1
     val=$(getprop ro.product.product.name 2>/dev/null)
     if [ "$val" = "$TARGET" ]; then
-      log "prop_model_reapplied_direct rp=$RP val=$val"
+      log "prop_model_reapplied_direct rp=$RP_DESC val=$val"
       return 0
     fi
   fi
@@ -139,20 +155,51 @@ apply_model_prop() {
 }
 
 check_ff_after_boot() {
-  EXPECT_FF=""
   FF_ST=""
   if [ -f "$STATE" ]; then
-    EXPECT_FF=$(awk -F= '$1=="FF_VAL" {print $2; exit}' "$STATE" 2>/dev/null)
     FF_ST=$(awk -F= '$1=="FF_STATE" {print $2; exit}' "$STATE" 2>/dev/null)
   fi
+  NOW_FF=$(awk -v pv_key="$FF_KEY" '
+    function trim(t) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", t); return t }
+    {
+      s = $0
+      while (length(s) > 0) {
+        if (in_cmt) {
+          p = index(s, "-->")
+          if (p == 0) break
+          s = substr(s, p + 3); in_cmt = 0; continue
+        }
+        if (in_tag) {
+          pc = index(s, "<!--")
+          pe = index(s, "</" pv_key ">")
+          if (pc > 0 && (pe == 0 || pc < pe)) {
+            buf = buf substr(s, 1, pc - 1); s = substr(s, pc + 4); in_cmt = 1; continue
+          }
+          if (pe == 0) { buf = buf s " "; break }
+          buf = buf substr(s, 1, pe - 1)
+          print trim(buf); exit
+        }
+        pc = index(s, "<!--")
+        po = match(s, "<" pv_key ">")
+        if (pc > 0 && (po == 0 || pc < po)) { s = substr(s, pc + 4); in_cmt = 1; continue }
+        if (po == 0) break
+        in_tag = 1; buf = ""; s = substr(s, po + RLENGTH)
+      }
+    }
+  ' /system/etc/floating_feature.xml 2>/dev/null)
+  EXPECT_FF=""
   case "$FF_ST" in
+    mounted:*)  EXPECT_FF="${FF_ST#mounted:}" ;;
     existing:*) EXPECT_FF="${FF_ST#existing:}" ;;
+    *)
+      log "ff_boot_check state=${FF_ST:-unknown} val=${NOW_FF:-missing}"
+      return 0
+      ;;
   esac
-  NOW_FF=$(sed -n "s/.*<$FF_KEY>\([^<]*\)<\/$FF_KEY>.*/\1/p" /system/etc/floating_feature.xml 2>/dev/null | head -n 1)
   if [ -n "$EXPECT_FF" ] && [ "$NOW_FF" != "$EXPECT_FF" ]; then
-    log "ff_overwritten_after_pfd val=${NOW_FF:-missing} expected=$EXPECT_FF"
+    log "ff_overwritten_after_pfd state=$FF_ST val=${NOW_FF:-missing} expected=$EXPECT_FF"
   else
-    log "ff_boot_check val=${NOW_FF:-missing} expected=${EXPECT_FF:-none}"
+    log "ff_boot_check state=$FF_ST val=${NOW_FF:-missing}"
   fi
 }
 

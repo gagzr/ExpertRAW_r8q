@@ -37,40 +37,172 @@ detect_root_mgr() {
   fi
 }
 
+RP_BIN=""
+RP_SUB=""
+
 find_resetprop() {
+  RP_BIN=""
+  RP_SUB=""
   for RP_CAND in /data/adb/ksu/bin/resetprop /data/adb/ap/bin/resetprop /system/bin/resetprop /sbin/resetprop; do
     if [ -x "$RP_CAND" ]; then
-      echo "$RP_CAND"
+      RP_BIN="$RP_CAND"
       return 0
     fi
   done
   RP_CMD=$(command -v resetprop 2>/dev/null)
   if [ -n "$RP_CMD" ] && [ -x "$RP_CMD" ]; then
-    echo "$RP_CMD"
+    RP_BIN="$RP_CMD"
     return 0
   fi
   for M_CAND in /data/adb/magisk/magisk /data/adb/magisk/magisk64; do
     if [ -x "$M_CAND" ]; then
-      echo "$M_CAND resetprop"
+      RP_BIN="$M_CAND"
+      RP_SUB="resetprop"
       return 0
     fi
   done
   M_CMD=$(command -v magisk 2>/dev/null)
   if [ -n "$M_CMD" ] && [ -x "$M_CMD" ]; then
-    echo "$M_CMD resetprop"
+    RP_BIN="$M_CMD"
+    RP_SUB="resetprop"
     return 0
   fi
   for K_CAND in /data/adb/ksud /data/adb/ksu/bin/ksud; do
     if [ -x "$K_CAND" ]; then
-      echo "$K_CAND resetprop"
+      RP_BIN="$K_CAND"
+      RP_SUB="resetprop"
       return 0
     fi
   done
   return 1
 }
 
-extract_ff_val() {
-  sed -n "s/.*<$FF_KEY>\([^<]*\)<\/$FF_KEY>.*/\1/p" "$1" 2>/dev/null | head -n 1
+run_resetprop() {
+  if [ -n "$RP_SUB" ]; then
+    "$RP_BIN" "$RP_SUB" "$@"
+  else
+    "$RP_BIN" "$@"
+  fi
+}
+
+# Parse active (non-comment) FF_KEY tags via POSIX awk. Outputs: FF_CNT=<n> FF_VAL=<first>
+inspect_ff() {
+  awk -v pv_key="$FF_KEY" '
+    function trim(t) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", t); return t }
+    {
+      s = $0
+      while (length(s) > 0) {
+        if (in_cmt) {
+          p = index(s, "-->")
+          if (p == 0) break
+          s = substr(s, p + 3); in_cmt = 0
+          continue
+        }
+        if (in_tag) {
+          # Ignore comments inside multi-line tag value
+          pc = index(s, "<!--")
+          pe = index(s, "</" pv_key ">")
+          if (pc > 0 && (pe == 0 || pc < pe)) {
+            buf = buf substr(s, 1, pc - 1)
+            s = substr(s, pc + 4); in_cmt = 1
+            continue
+          }
+          if (pe == 0) { buf = buf s " "; break }
+          buf = buf substr(s, 1, pe - 1)
+          if (cnt == 1) val = trim(buf)
+          buf = ""; in_tag = 0
+          s = substr(s, pe + length(pv_key) + 3)
+          continue
+        }
+        pc = index(s, "<!--")
+        po = match(s, "<" pv_key "([[:space:]]*/>|>)")
+        if (pc > 0 && (po == 0 || pc < po)) {
+          s = substr(s, pc + 4); in_cmt = 1
+          continue
+        }
+        if (po == 0) break
+        tok = substr(s, po, RLENGTH)
+        cnt++
+        s = substr(s, po + RLENGTH)
+        if (substr(tok, length(tok) - 1) == "/>") {
+          if (cnt == 1) val = ""
+        } else {
+          in_tag = 1; buf = ""
+        }
+      }
+    }
+    END {
+      if (in_tag) { print "ERR=unclosed_tag"; exit 1 }
+      printf "%d\t%s\n", cnt + 0, val
+    }
+  ' "$1" 2>/dev/null
+}
+
+# Rewrite FF_KEY in-place (handling comments, same-line XML, self-closing, multi-line, duplicates)
+rewrite_ff() {
+  awk -v pv_key="$FF_KEY" -v pv_val="$2" '
+    {
+      s = $0
+      out = ""
+      while (length(s) > 0) {
+        if (in_cmt) {
+          p = index(s, "-->")
+          if (p == 0) { if (!in_tag_cmt) out = out s; s = ""; break }
+          if (!in_tag_cmt) out = out substr(s, 1, p + 2)
+          s = substr(s, p + 3); in_cmt = 0; in_tag_cmt = 0
+          continue
+        }
+        if (in_tag) {
+          pc = index(s, "<!--")
+          pe = index(s, "</" pv_key ">")
+          if (pc > 0 && (pe == 0 || pc < pe)) {
+            s = substr(s, pc + 4); in_cmt = 1; in_tag_cmt = 1
+            continue
+          }
+          if (pe == 0) { s = ""; break }
+          in_tag = 0
+          s = substr(s, pe + length(pv_key) + 3)
+          continue
+        }
+        pc = index(s, "<!--")
+        po = match(s, "<" pv_key "([[:space:]]*/>|>)")
+        pclose = index(s, "</SecFloatingFeatureSet>")
+        # Choose earliest special token
+        kind = ""; pos = 0
+        if (pc > 0) { kind = "cmt"; pos = pc }
+        if (po > 0 && (pos == 0 || po < pos)) { kind = "tag"; pos = po; tlen = RLENGTH }
+        if (pclose > 0 && (pos == 0 || pclose < pos)) { kind = "root"; pos = pclose }
+        if (kind == "") { out = out s; s = ""; break }
+        out = out substr(s, 1, pos - 1)
+        if (kind == "cmt") {
+          out = out "<!--"
+          s = substr(s, pos + 4); in_cmt = 1
+        } else if (kind == "tag") {
+          tok = substr(s, pos, tlen)
+          if (!found) {
+            out = out "<" pv_key ">" pv_val "</" pv_key ">"
+            found = 1
+          }
+          s = substr(s, pos + tlen)
+          if (substr(tok, length(tok) - 1) != "/>") {
+            in_tag = 1
+          }
+        } else if (kind == "root") {
+          if (!found) {
+            out = out "    <" pv_key ">" pv_val "</" pv_key ">\n"
+            found = 1
+          }
+          out = out "</SecFloatingFeatureSet>"
+          s = substr(s, pos + 24)
+        }
+      }
+      if (in_tag && length(out) == 0) next
+      print out
+    }
+    END {
+      if (in_tag || !found) exit 1
+    }
+  ' "$1"
 }
 
 : > "$LOG"
@@ -125,18 +257,18 @@ fi
 if [ "$MODEL_SRC" = "already_supported" ]; then
   log "prop_model src=$MODEL_SRC val=$TARGET_MODEL"
 else
-  RP=$(find_resetprop)
-  if [ -n "$RP" ]; then
-    $RP ro.product.product.name "$TARGET_MODEL" >> "$LOG" 2>&1
+  if find_resetprop; then
+    RP_DESC="$RP_BIN${RP_SUB:+ $RP_SUB}"
+    run_resetprop ro.product.product.name "$TARGET_MODEL" >> "$LOG" 2>&1
     rc=$?
     val=$(getprop ro.product.product.name 2>/dev/null)
     if [ "$val" != "$TARGET_MODEL" ]; then
-      $RP -n ro.product.product.name "$TARGET_MODEL" >> "$LOG" 2>&1
+      run_resetprop -n ro.product.product.name "$TARGET_MODEL" >> "$LOG" 2>&1
       rc2=$?
       val=$(getprop ro.product.product.name 2>/dev/null)
-      log "prop_model src=$MODEL_SRC rp=$RP rc=$rc/$rc2 val=${val:-empty}"
+      log "prop_model src=$MODEL_SRC rp=$RP_DESC rc=$rc/$rc2 val=${val:-empty}"
     else
-      log "prop_model src=$MODEL_SRC rp=$RP rc=$rc val=$val"
+      log "prop_model src=$MODEL_SRC rp=$RP_DESC rc=$rc val=$val"
     fi
   else
     log "prop_resetprop_missing mgr=$ROOT_MGR target=$TARGET_MODEL"
@@ -170,16 +302,18 @@ FF_STATE=skipped
 if [ -z "$FF_VAL" ]; then
   log "ff_skipped unsupported_sdk=$SDK oneui=$ONEUI"
 elif [ -f "$FF_SRC" ]; then
-  HAS_FF_TAG=0
+  CUR_INFO=$(inspect_ff "$FF_SRC")
+  INS_RC=$?
+  CUR_CNT=0
   CUR_FF=""
-  if grep -q "<$FF_KEY>" "$FF_SRC" 2>/dev/null; then
-    HAS_FF_TAG=1
-    CUR_FF=$(extract_ff_val "$FF_SRC")
+  if [ "$INS_RC" -eq 0 ] && [ -n "$CUR_INFO" ]; then
+    CUR_CNT=$(echo "$CUR_INFO" | awk -F'\t' '{print $1}')
+    CUR_FF=$(echo "$CUR_INFO" | awk -F'\t' '{print $2}')
   fi
   WANT_MINOR=$(echo "$FF_VAL" | awk -F. '{print $2}')
   CUR_MINOR=$(echo "$CUR_FF" | awk -F. '{print $2}')
   FF_NEEDS_PATCH=1
-  if [ "$HAS_FF_TAG" = "1" ]; then
+  if [ "$INS_RC" -eq 0 ] && [ "$CUR_CNT" = "1" ]; then
     if [ -n "$FORCE_PV" ]; then
       [ "$CUR_FF" = "$FF_VAL" ] && FF_NEEDS_PATCH=0
     elif [ -n "$CUR_FF" ] && [ -n "$WANT_MINOR" ] && [ "$CUR_MINOR" = "$WANT_MINOR" ]; then
@@ -192,39 +326,27 @@ elif [ -f "$FF_SRC" ]; then
   else
     TMP="$FF_OUT.tmp.$$"
     rm -f "$TMP"
-    if [ "$HAS_FF_TAG" = "1" ]; then
-      log "ff_replacing_existing old=${CUR_FF:-empty} new=$FF_VAL branch=$ROM_BRANCH"
+    if [ "${CUR_CNT:-0}" -gt 0 ]; then
+      log "ff_replacing_existing cnt=$CUR_CNT old=${CUR_FF:-empty} new=$FF_VAL branch=$ROM_BRANCH"
     fi
-    if awk -v pv_key="$FF_KEY" -v pv_val="$FF_VAL" '
-      index($0, "<" pv_key ">") && index($0, "</" pv_key ">") {
-        if (!found) {
-          print "    <" pv_key ">" pv_val "</" pv_key ">"
-          found=1
-        }
-        next
-      }
-      index($0, "</SecFloatingFeatureSet>") {
-        if (!found) {
-          print "    <" pv_key ">" pv_val "</" pv_key ">"
-          found=1
-        }
-      }
-      { print }
-    ' "$FF_SRC" > "$TMP" 2>>"$LOG"; then
-      FF_CNT=$(grep -c "<$FF_KEY>" "$TMP" 2>/dev/null)
-      NEW_FF=$(extract_ff_val "$TMP")
+    if rewrite_ff "$FF_SRC" "$FF_VAL" > "$TMP" 2>>"$LOG"; then
+      NEW_INFO=$(inspect_ff "$TMP")
+      FF_CNT=$(echo "$NEW_INFO" | awk -F'\t' '{print $1}')
+      NEW_FF=$(echo "$NEW_INFO" | awk -F'\t' '{print $2}')
       if [ "$FF_CNT" = "1" ] && [ "$NEW_FF" = "$FF_VAL" ]; then
         chown 0:0 "$TMP" 2>/dev/null
         chmod 0644 "$TMP"
         chcon u:object_r:system_file:s0 "$TMP" 2>>"$LOG" || log "ff_chcon_failed"
         mv -f "$TMP" "$FF_OUT"
         if mount --bind "$FF_OUT" "$FF_SRC" 2>>"$LOG"; then
-          VERIFY_FF=$(extract_ff_val "$FF_SRC")
-          if [ "$VERIFY_FF" = "$FF_VAL" ]; then
-            log "ff_mounted pv=$FF_VAL prev=${CUR_FF:-absent} branch=$ROM_BRANCH${FF_NOTE:+ note=$FF_NOTE}"
+          V_INFO=$(inspect_ff "$FF_SRC")
+          VERIFY_CNT=$(echo "$V_INFO" | awk -F'\t' '{print $1}')
+          VERIFY_FF=$(echo "$V_INFO" | awk -F'\t' '{print $2}')
+          if [ "$VERIFY_CNT" = "1" ] && [ "$VERIFY_FF" = "$FF_VAL" ]; then
+            log "ff_mounted pv=$FF_VAL prev=${CUR_FF:-absent} prev_cnt=${CUR_CNT:-0} branch=$ROM_BRANCH${FF_NOTE:+ note=$FF_NOTE}"
             FF_STATE="mounted:$FF_VAL"
           else
-            log "ff_mount_verify_failed actual=${VERIFY_FF:-empty} expected=$FF_VAL"
+            log "ff_mount_verify_failed count=${VERIFY_CNT:-0} actual=${VERIFY_FF:-empty} expected=$FF_VAL"
             FF_STATE="verify_failed"
           fi
         else
