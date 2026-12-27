@@ -16,6 +16,10 @@ if [ ! -s "$MODPATH/chi_patch.sh" ] && [ ! -s "$MODPATH/files/com.qti.chi.overri
   abort "! Missing chi_patch.sh"
 fi
 
+if [ ! -s "$MODPATH/ff_xml.sh" ]; then
+  abort "! Missing ff_xml.sh"
+fi
+
 # Warn if legacy dev module ID is still installed alongside expertraw_r8q
 if [ -d "/data/adb/modules/expertraw_r8q_fix" ] && [ ! -f "/data/adb/modules/expertraw_r8q_fix/remove" ]; then
   ui_print "! Notice: legacy module 'expertraw_r8q_fix' detected."
@@ -38,12 +42,14 @@ if command -v set_perm_recursive >/dev/null 2>&1; then
   set_perm "$MODPATH/chi_patch.sh" 0 0 0755
   set_perm "$MODPATH/uninstall.sh" 0 0 0755
   set_perm "$MODPATH/customize.sh" 0 0 0755
+  set_perm "$MODPATH/ff_xml.sh" 0 0 0644
 else
   chmod 0755 "$MODPATH/service.sh" "$MODPATH/post-fs-data.sh" "$MODPATH/chi_patch.sh" "$MODPATH/uninstall.sh" "$MODPATH/customize.sh" 2>/dev/null
-  chmod 0644 "$MODPATH/module.prop" "$MODPATH/config.prop" "$MODPATH/sepolicy.rule" 2>/dev/null
+  chmod 0644 "$MODPATH/ff_xml.sh" "$MODPATH/module.prop" "$MODPATH/config.prop" "$MODPATH/sepolicy.rule" 2>/dev/null
 fi
 
+rm -rf "$MODPATH/cache"
 rm -f "$MODPATH/boot.log" "$MODPATH/runtime.state" "$MODPATH/ff_floating_feature.xml"
-ui_print "- Pure script build (no proprietary APKs or vendor .so binaries bundled)."
+ui_print "- Pure script build (no APKs or vendor .so binaries bundled)."
 ui_print "- First boot runs chi_patch.sh (~4-5s) and caches the patched HAL locally."
 ui_print "- Reboot to apply."

@@ -59,11 +59,12 @@ def main() -> int:
         for arc, full in entries:
             with open(full, "rb") as f:
                 raw = f.read()
-            if arc.endswith(TEXT_EXT) or arc.endswith("updater-script"):
+            if arc.endswith(TEXT_EXT) or arc.endswith("updater-script") or arc.endswith("update-binary"):
                 raw = normalize_lf(raw)
             zi = zipfile.ZipInfo(arc, date_time=fixed_dt)
             zi.compress_type = zipfile.ZIP_DEFLATED
-            zi.external_attr = (0o755 if arc.endswith(".sh") else 0o644) << 16
+            is_exec = (arc.endswith(".sh") and arc != "ff_xml.sh") or arc.endswith("update-binary")
+            zi.external_attr = (0o755 if is_exec else 0o644) << 16
             z.writestr(zi, raw)
 
         with open(README, "rb") as f:

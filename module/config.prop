@@ -1,4 +1,4 @@
-# ExpertRAW_r8q v1.0.0 - optional cross-ROM overrides
+# ExpertRAW_r8q v1.0.1-alpha - optional cross-ROM overrides
 # Leave entries commented out for automatic ROM detection.
 #
 # Override spoofed ro.product.product.name (auto-read from ro.product.system.name /
@@ -13,7 +13,8 @@
 #FORCE_PLATFORM_VERSION=17.06.01
 #
 # Vendor CHI HAL multiFrameEv patch mode:
-#   auto          = fast-path known SHA, else cache hit, else dynamic pattern-scan/patch
+#   auto          = fast-path known SHA, else validated cache hit, else dynamic pattern-scan/patch
+#   known_only    = only patch known verified stock SHA (skip unknown vendor HAL builds)
 #   force_pattern = skip prebuilt .so fast-path and run chi_patch.sh pattern scanner
 #   off           = do not bind-mount or patch com.qti.chi.override.so
 #FORCE_CHI_PATCH=auto

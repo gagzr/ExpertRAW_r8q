@@ -1,5 +1,6 @@
 #!/system/bin/sh
 # ExpertRAW_r8q v1.0.1-alpha - Cross-ROM early boot fixes (runs before zygote starts)
+umask 022
 MODDIR=${0%/*}
 LOG="$MODDIR/boot.log"
 STATE="$MODDIR/runtime.state"
@@ -306,28 +307,74 @@ else
     else
       log "chi_prebuilt_sha_mismatch actual=${PSHA:-missing} expected=$CHI_PATCHED_SHA"
     fi
+  elif [ "$FORCE_CHI" = "known_only" ] && [ "$CSHA" != "$CHI_ORIG_SHA" ]; then
+    log "chi_skipped mode=known_only src_sha=${CSHA:-missing}"
+    CHI_MODE="known_only_skipped"
   else
     mkdir -p "$CHI_CACHE_DIR" 2>/dev/null
-    CACHE_SO="$CHI_CACHE_DIR/chi_${CSHA}.so"
-    # Prune stale cached files from older ROM HALs
-    for old_f in "$CHI_CACHE_DIR"/chi_*.so; do
-      [ -f "$old_f" ] && [ "$old_f" != "$CACHE_SO" ] && rm -f "$old_f"
+    chown 0:0 "$CHI_CACHE_DIR" 2>/dev/null
+    chmod 0755 "$CHI_CACHE_DIR" 2>/dev/null
+    PATCHER_TAG="nopatcher"
+    if [ -f "$CHI_PATCHER" ]; then
+      PATCHER_TAG=$(sha_file "$CHI_PATCHER" | cut -c1-12)
+      [ -n "$PATCHER_TAG" ] || PATCHER_TAG="unknown"
+    fi
+    CACHE_SO="$CHI_CACHE_DIR/chi_${CSHA}_${PATCHER_TAG}.so"
+    CACHE_SHA_FILE="$CACHE_SO.sha256"
+    # Prune stale cached files from older ROM HALs or older chi_patch.sh versions
+    for old_f in "$CHI_CACHE_DIR"/chi_*; do
+      [ -f "$old_f" ] || continue
+      if [ "$old_f" != "$CACHE_SO" ] && [ "$old_f" != "$CACHE_SHA_FILE" ]; then
+        rm -f "$old_f"
+      fi
     done
     SRC_SZ=$(stat -c %s "$CHI_SRC" 2>/dev/null)
-    if [ "$FORCE_CHI" != "force_pattern" ] && [ -s "$CACHE_SO" ] && [ "$(stat -c %s "$CACHE_SO" 2>/dev/null)" = "$SRC_SZ" ]; then
+    CACHE_VALID=0
+    if [ "$FORCE_CHI" != "force_pattern" ] && [ -s "$CACHE_SO" ] && [ -s "$CACHE_SHA_FILE" ]; then
+      C_SZ=$(stat -c %s "$CACHE_SO" 2>/dev/null)
+      C_ACT=$(sha_file "$CACHE_SO")
+      C_EXP=$(awk '{print $1; exit}' "$CACHE_SHA_FILE" 2>/dev/null | tr 'A-F' 'a-f')
+      if [ "$C_SZ" = "$SRC_SZ" ] && [ -n "$C_ACT" ] && [ "$C_ACT" = "$C_EXP" ]; then
+        if [ "$CSHA" = "$CHI_ORIG_SHA" ] && [ "$C_ACT" != "$CHI_PATCHED_SHA" ]; then
+          log "chi_cache_invalid reason=known_sha_mismatch actual=$C_ACT expected=$CHI_PATCHED_SHA"
+        else
+          CACHE_VALID=1
+        fi
+      else
+        log "chi_cache_invalid reason=integrity_mismatch sz=${C_SZ:-0}/${SRC_SZ:-0}"
+      fi
+      if [ "$CACHE_VALID" = "0" ]; then
+        rm -f "$CACHE_SO" "$CACHE_SHA_FILE" 2>/dev/null
+      fi
+    fi
+    if [ "$CACHE_VALID" = "1" ]; then
       mount_chi "$CACHE_SO" "pattern_cache"
     elif [ -f "$CHI_PATCHER" ]; then
-      log "chi_pattern_scan_start src_sha=${CSHA:-missing}"
+      log "chi_pattern_scan_start src_sha=${CSHA:-missing} patcher=$PATCHER_TAG"
       PATCH_OUT=$(sh "$CHI_PATCHER" "$CHI_SRC" "$CACHE_SO" 2>&1)
       PRC=$?
       if [ "$PRC" -eq 0 ] && [ -s "$CACHE_SO" ]; then
-        log "chi_pattern_patched $PATCH_OUT"
-        mount_chi "$CACHE_SO" "pattern_dynamic"
+        NEW_SHA=$(sha_file "$CACHE_SO")
+        if [ "$CSHA" = "$CHI_ORIG_SHA" ] && [ "$NEW_SHA" != "$CHI_PATCHED_SHA" ]; then
+          rm -f "$CACHE_SO" "$CACHE_SHA_FILE" 2>/dev/null
+          log "chi_pattern_aborted reason=known_sha_mismatch actual=${NEW_SHA:-missing} expected=$CHI_PATCHED_SHA"
+          CHI_MODE="sha_mismatch"
+        elif [ -n "$NEW_SHA" ]; then
+          echo "$NEW_SHA" > "$CACHE_SHA_FILE"
+          chown 0:0 "$CACHE_SO" "$CACHE_SHA_FILE" 2>/dev/null
+          chmod 0644 "$CACHE_SO" "$CACHE_SHA_FILE" 2>/dev/null
+          log "chi_pattern_patched $PATCH_OUT sha=$NEW_SHA"
+          mount_chi "$CACHE_SO" "pattern_dynamic"
+        else
+          rm -f "$CACHE_SO" "$CACHE_SHA_FILE" 2>/dev/null
+          log "chi_pattern_aborted reason=sha_failed"
+          CHI_MODE="sha_failed"
+        fi
       elif [ "$PRC" -eq 2 ]; then
         log "chi_already_patched_pattern"
         CHI_MODE="already_patched"
       else
-        rm -f "$CACHE_SO" 2>/dev/null
+        rm -f "$CACHE_SO" "$CACHE_SHA_FILE" 2>/dev/null
         log "chi_pattern_skipped rc=$PRC $PATCH_OUT"
         CHI_MODE="pattern_skipped"
       fi

@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# ExpertRAW_r8q v1.0.0 - Dynamic ARM64 ELF patcher for com.qti.chi.override.so
+# ExpertRAW_r8q v1.0.1-alpha - Dynamic ARM64 ELF patcher for com.qti.chi.override.so
 # Injects samsung.android.sensor.multiFrameEv = round(AecExposure[15]) in
 # OfflineBayerToYuvSessionProcessResult via unique instruction signature + dynamic
 # string/PT_LOAD/frame-slot discovery (no hardcoded offsets).
@@ -159,29 +159,30 @@ SCAN_INFO=$(
       BEGIN {
         p0="f94016d7"; p1="f94002c0"; p2="d63f02e0"
         p3="f94063ea"; p4="b400006a"; p5="bd403d40"; p6="1400000c"
+        max_tramp = int((tx_fs + 15) / 16) * 16 + 16
       }
       {
         w = tolower($1)
-        idx = n % 64
+        idx = n % 128
         hist[idx] = w
         w0=w1; w1=w2; w2=w3; w3=w4; w4=w5; w5=w6; w6=w
         if (n >= 6 && w0==p0 && w1==p1 && w2==p2 && w3==p3 && w4==p4 && w5==p5) {
           if (w6 == p6) {
             mc++
             h_idx = n
-            # Search back up to 64 words before w0 for: ldur x9, [x29, #imm9] followed within 8 words by blr x9
+            # Search back up to 60 words before w0 inside 128-slot ring buffer (no overwrite)
             fvt = ""
             end_i = n - 6
             for (k = end_i - 1; k >= end_i - 60 && k >= 0; k--) {
-              hw = hist[k % 64]
+              hw = hist[k % 128]
               if (hw == "d63f0120") {
                 for (j = k - 1; j >= k - 8 && j >= 0; j--) {
-                  jw = hex2u(hist[j % 64])
+                  jw = hex2u(hist[j % 128])
                   # mask 0xffe003ff == 0xf84003a9 (ldur x9, [x29, #imm9])
                   top11 = int(jw / 2097152) # >> 21
                   low10 = jw % 1024
                   if (top11 == 1986 && low10 == 937) {
-                    fvt = hist[j % 64]
+                    fvt = hist[j % 128]
                     break
                   }
                 }
@@ -194,7 +195,7 @@ SCAN_INFO=$(
               imm = wu % 67108864
               if (imm >= 33554432) imm -= 67108864
               target = n * 4 + imm * 4
-              if (target >= tx_fs - 256 && target <= tx_fs + 16) patched++
+              if (target >= tx_fs - 256 && target <= max_tramp) patched++
             }
           }
         }
@@ -350,10 +351,25 @@ emit_part hook  | $DD of="$TMP" bs=1 seek="$HOOK_OFF"  conv=notrunc 2>/dev/null 
 emit_part tramp | $DD of="$TMP" bs=1 seek="$TRAMP_OFF" conv=notrunc 2>/dev/null || die "write_tramp_failed"
 emit_part phsz  | $DD of="$TMP" bs=1 seek="$PHSZ_OFF"  conv=notrunc 2>/dev/null || die "write_phsz_failed"
 
-# Final size integrity check
+# Final size + ELF64 LE AArch64 header + hook branch target sanity check
 OUT_SIZE=$(stat -c %s "$TMP" 2>/dev/null)
 [ "$OUT_SIZE" = "$SRC_SIZE" ] || die "out_size_mismatch"
 
+OUT_EHDR=$($DD if="$TMP" bs=1 count=20 2>/dev/null | $OD -An -tu1 -v | $AWK '
+  { for (i=1; i<=NF; i++) b[n++] = $i + 0 }
+  END {
+    if (n>=20 && b[0]==127 && b[1]==69 && b[2]==76 && b[3]==70 && b[4]==2 && b[5]==1 && (b[18]+b[19]*256)==183) print "OK"
+    else print "BAD"
+  }
+')
+[ "$OUT_EHDR" = "OK" ] || die "post_patch_bad_ehdr"
+
+EXP_HOOK_HEX=$(emit_part hook | $OD -An -tx4 -w4 -v | $AWK '{print tolower($1)}')
+ACT_HOOK_HEX=$($DD if="$TMP" bs=1 skip="$HOOK_OFF" count=4 2>/dev/null | $OD -An -tx4 -w4 -v | $AWK '{print tolower($1)}')
+[ -n "$EXP_HOOK_HEX" ] && [ "$ACT_HOOK_HEX" = "$EXP_HOOK_HEX" ] || die "post_patch_hook_mismatch"
+
+chmod 0644 "$TMP" 2>/dev/null
+chown 0:0 "$TMP" 2>/dev/null
 mv -f "$TMP" "$DST" || die "mv_failed"
 printf "hook=0x%x tramp=0x%x sec=0x%x tag=0x%x fvt=%s new_tx_sz=0x%x\n" "$HOOK_OFF" "$TRAMP_OFF" "$SEC_VA" "$TAG_VA" "$FVT_WORD" "$NEW_TX_SZ"
 exit 0

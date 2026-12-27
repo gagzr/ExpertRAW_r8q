@@ -1,3 +1,6 @@
+# Inherited from rsta_ExpertRAW_r8q_v2.0: Expert RAW runs in the platform_app domain
+# and needs read/write access to /data/sec/camera/galaxyraw and /data/sec/log, which
+# share the sec_data_file label on Samsung firmware without a separate per-app type.
 allow platform_app sec_data_file dir { open }
 allow platform_app sec_data_file dir { read }
 allow platform_app sec_data_file dir { write }
