@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# ExpertRAW_r8q v1.0.2-alpha - Cross-ROM early boot fixes (runs before zygote starts)
+# ExpertRAW_r8q v1.0.2 - Cross-ROM early boot fixes (runs before zygote starts)
 umask 022
 MODDIR=${0%/*}
 LOG="$MODDIR/boot.log"
@@ -91,7 +91,7 @@ run_resetprop() {
 
 : > "$LOG"
 ROOT_MGR=$(detect_root_mgr)
-log "post_fs_data_start version=v1.0.2-alpha mgr=$ROOT_MGR"
+log "post_fs_data_start version=v1.0.2 mgr=$ROOT_MGR"
 
 FORCE_MODEL=$(cfg_get FORCE_MODEL)
 FORCE_PV=$(cfg_get FORCE_PLATFORM_VERSION)

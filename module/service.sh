@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# ExpertRAW_r8q v1.0.2-alpha (cross-ROM, binary-free)
+# ExpertRAW_r8q v1.0.2 (cross-ROM, binary-free)
 umask 022
 MODDIR=${0%/*}
 LOG="$MODDIR/boot.log"
@@ -361,7 +361,7 @@ apply_policy
 wait_boot
 apply_model_prop
 check_ff_after_boot
-log "boot_ok version=v1.0.2-alpha mgr=$(detect_root_mgr) model=$(getprop ro.product.product.name 2>/dev/null) policy_fail=$POLICY_FAIL"
+log "boot_ok version=v1.0.2 mgr=$(detect_root_mgr) model=$(getprop ro.product.product.name 2>/dev/null) policy_fail=$POLICY_FAIL"
 
 handle_installed
 

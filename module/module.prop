@@ -1,6 +1,6 @@
 id=expertraw_r8q
 name=ExpertRAW_r8q
-version=v1.0.2-alpha
+version=v1.0.2
 versionCode=102
 author=Gagan (gagzr) | credits: rsta (t.me/s20feoneui95), ShortEnigma0
 description=Binary-free companion module for Samsung Expert RAW v6.0.02.8 (r8q-patched companion APK required) on Galaxy S20 FE 5G (r8q). Verified on One UI 9.0 / SDK 37 with KernelSU-family root (BakaSU); One UI 8.x defaults and Magisk/APatch paths are included but untested. Auto-detects base model, sets GALAXYRAW platform version pre-zygote, dynamically pattern-patches com.qti.chi.override.so for multiFrameEv with SHA-verified caching, checks APK SHA-256, fixes /data/sec ownership, and applies SELinux rules. Credits: rsta (v2.0 foundation), ShortEnigma0 (Morphe 1.2.0 base).

@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.2 — 2026-12-28
+Promotes `v1.0.1-alpha` and `v1.0.2-alpha` to stable after cold-boot verification on `r8q` (Raito ROM, BakaSU) and user confirmation of `fullaodenable` coexistence.
+- **Automatic `floating_feature.xml` coexistence (`post-mount.sh`)** + `service.sh` `mounted_pm:*` validation.
+- **Companion APK `v3.7` support** (`R8Q_PATCHED_V37_SHA`): front `IMX616` 16-frame stacking + uniform `3.0 / 1.5` `USM_EXT_ExpertRaw_Default` sharpening (preserving `rsta`'s `MFP40` `blackLevel=0` patch).
+- **Cross-ROM / root hardening:** cross-root `resetprop`, Magisk `update-binary`, shared `ff_xml.sh` parser/rewriter, hardened CHI cache (`0755`, patcher-keyed, SHA-verified), `FORCE_CHI_PATCH=known_only`, `chi_patch.sh` ring-buffer/bounds/ELF validation, lighter `60s` `packages.list` watcher, `sepolicy` failure logging, and `UID:GID:2770` `/data/sec` checks.
+
 ## v1.0.2-alpha — 2026-12-28
 - **`floating_feature.xml` coexistence (`post-mount.sh`):** Added a KernelSU / BakaSU / ReSukiSU / APatch `post-mount.sh` safeguard that runs after all modules' `post-fs-data.sh` and magic-mount overlays, before zygote. If another module (e.g. `fullaodenable`) replaced or hid `/system/etc/floating_feature.xml`, it re-injects `GALAXYRAW_PLATFORM_VERSION` into the *current* file (preserving the other module's changes such as Full AOD flags), bind-mounts `ff_post_mount.xml`, updates `FF_STATE=mounted_pm:<val>`, and is validated by `service.sh` `check_ff_after_boot()`.
 - Updated `customize.sh` permissions/cleanup and `scripts/build_module.py` exclusion for `ff_post_mount.xml`.
