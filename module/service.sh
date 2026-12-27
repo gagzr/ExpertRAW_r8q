@@ -10,6 +10,7 @@ PKG=com.samsung.android.app.galaxyraw
 # Known APK identities (lowercase SHA-256)
 OFFICIAL_SHA=3737f63abc2fb62889e8a6ae140d074eee28445f3f41058f09d6c34ea1e937f7
 MORPHE_SHA=c37a0da4af6564033c71ed56db49fe01cbf54b5967879b7fdb35f42097bfe54e
+R8Q_PATCHED_V37_SHA=fa092f78c02288b37a1a98b4b4623a2242ce9cee7f754577a3ffc7dff8875fa5
 R8Q_PATCHED_V34_SHA=f4ed1b9b5bdabb10e4f554e57546c6025391ee616d9e01a50d4d6d68584e9bc8
 R8Q_PATCHED_V33_SHA=4994ca2a24c35a2886e1f2ea91092d97ee4ea1beda503db63f95a69bdfe1d7b9
 R8Q_PATCHED_V32_SHA=d2b671c1cbc9138d59749b6eebb72bbac034a2e308243e6f89134886fa69eb52
@@ -292,6 +293,7 @@ detect_mode() {
   case "$SHA" in
     "$OFFICIAL_SHA") MODE=official ;;
     "$MORPHE_SHA") MODE=morphe ;;
+    "$R8Q_PATCHED_V37_SHA") MODE=r8q_patched_v37 ;;
     "$R8Q_PATCHED_V34_SHA") MODE=r8q_patched_v34 ;;
     "$R8Q_PATCHED_V33_SHA") MODE=r8q_patched_v33 ;;
     "$R8Q_PATCHED_V32_SHA") MODE=r8q_patched_v32 ;;
@@ -326,7 +328,7 @@ handle_installed() {
     return 1
   fi
   case "$MODE" in
-    r8q_patched_v34|r8q_patched_v33|r8q_patched_v32|r8q_patched_pre_nd)
+    r8q_patched_v37|r8q_patched_v34|r8q_patched_v33|r8q_patched_v32|r8q_patched_pre_nd)
       log "installed_sha256_ok identity=$MODE status=supported"
       CUR_SDK=$(getprop ro.build.version.sdk 2>/dev/null)
       case "$CUR_SDK" in ''|*[!0-9]*) CUR_SDK=0 ;; esac
@@ -346,7 +348,7 @@ handle_installed() {
       log "installed_apk_unsupported identity=morphe_patches_1.2.0 reason=missing_r8q_patches_install_companion_apk"
       ;;
     *)
-      log "installed_sha256_mismatch actual=$CUR_SHA status=unknown_apk expected_v34=$R8Q_PATCHED_V34_SHA expected_v33=$R8Q_PATCHED_V33_SHA expected_v32=$R8Q_PATCHED_V32_SHA"
+      log "installed_sha256_mismatch actual=$CUR_SHA status=unknown_apk expected_v37=$R8Q_PATCHED_V37_SHA expected_v34=$R8Q_PATCHED_V34_SHA expected_v33=$R8Q_PATCHED_V33_SHA expected_v32=$R8Q_PATCHED_V32_SHA"
       ;;
   esac
   unmount_legacy
