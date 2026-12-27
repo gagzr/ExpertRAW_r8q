@@ -4,7 +4,7 @@ Makes **Samsung Expert RAW** work on the **Galaxy S20 FE 5G (`r8q`)** running On
 
 ## How to Install
 1. **Be on a One UI ROM with root** — a One UI 8–9.x custom ROM for the S20 FE 5G (`r8q`), rooted with KernelSU, BakaSU, ReSukiSU, or Magisk.
-2. **Download and install the Expert RAW application** — a download link will be added later; until then, install a compatible **Expert RAW `6.0.02.8`** APK *(One UI 8.x requires a One UI 8.x build)*.
+2. **Download and install the Expert RAW application** — [ExpertRAW_6.0.02.8_r8q_v3.4.apk (Pixeldrain)](https://pixeldrain.com/u/7aNEV9mR) *(One UI 9.x / Android 17 · SHA-256: `F4ED1B9B5BDABB10E4F554E57546C6025391EE616D9E01A50D4D6D68584E9BC8`)*. One UI 8.x requires a separate One UI 8.x build.
 3. **Flash the module from [Releases](../../releases)** — download the `.zip` file, flash it in your root manager, and **reboot**. *(Remove any older `expertraw_r8q_fix` test module first.)*
 
 To revert completely, disable or uninstall the module in your root manager and reboot.
