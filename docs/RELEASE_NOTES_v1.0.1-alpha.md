@@ -1,7 +1,7 @@
 **ExpertRAW_r8q `v1.0.1-alpha`** *(pre-release)* — cross-ROM hardening update for Galaxy S20 FE 5G (`r8q`, One UI 9.x verified) plus updated **`v3.7`** companion APK support.
 
 ### How to Install
-- **Step 1: Download and Install the Expert RAW app** — **Recommended `v3.7`:** *(upload pending — link will be added before publishing; SHA-256 below)* · *`v3.4` ([Pixeldrain](https://pixeldrain.com/u/7aNEV9mR)) remains supported.*
+- **Step 1: Download and Install the Expert RAW app** — **Recommended `v3.7`:** [ExpertRAW_6.0.02.8_r8q_v3.7 (Pixeldrain)](https://pixeldrain.com/u/Bu3eBTfx) *(One UI 9.x / Android 17 · SHA-256 below)* · *`v3.4` ([Pixeldrain](https://pixeldrain.com/u/7aNEV9mR)) remains supported.*
   - Keep **Disable post-processing OFF** in Expert RAW Settings (turning it ON forces single-frame capture and overexposes Back 1×).
 - **Step 2: Flash the module** — download `ExpertRAW_r8q-v1.0.1-alpha-module.zip` below and flash it in KernelSU / BakaSU / ReSukiSU / Magisk *(remove any older `expertraw_r8q_fix` test module first)*.
 - **Step 3: Reboot** — first boot patches and caches `com.qti.chi.override.so` automatically (~4s). If another module (e.g. `fullaodenable`) replaces `/system/etc/floating_feature.xml`, `boot.log` will flag `ff_overwritten_after_pfd`.
