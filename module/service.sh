@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# ExpertRAW_r8q v1.0.2 (cross-ROM, binary-free)
+# ExpertRAW_r8q v1.0.3-alpha (cross-ROM, binary-free)
 umask 022
 MODDIR=${0%/*}
 LOG="$MODDIR/boot.log"
@@ -10,6 +10,7 @@ PKG=com.samsung.android.app.galaxyraw
 # Known APK identities (lowercase SHA-256)
 OFFICIAL_SHA=3737f63abc2fb62889e8a6ae140d074eee28445f3f41058f09d6c34ea1e937f7
 MORPHE_SHA=c37a0da4af6564033c71ed56db49fe01cbf54b5967879b7fdb35f42097bfe54e
+R8Q_PATCHED_V38_ROOTLESS_SHA=25e21f680062b850e7cc4256333ab59e607ae334c7b049e9ffa8905cf82b55ac
 R8Q_PATCHED_V37_SHA=fa092f78c02288b37a1a98b4b4623a2242ce9cee7f754577a3ffc7dff8875fa5
 R8Q_PATCHED_V34_SHA=f4ed1b9b5bdabb10e4f554e57546c6025391ee616d9e01a50d4d6d68584e9bc8
 R8Q_PATCHED_V33_SHA=4994ca2a24c35a2886e1f2ea91092d97ee4ea1beda503db63f95a69bdfe1d7b9
@@ -294,6 +295,7 @@ detect_mode() {
   case "$SHA" in
     "$OFFICIAL_SHA") MODE=official ;;
     "$MORPHE_SHA") MODE=morphe ;;
+    "$R8Q_PATCHED_V38_ROOTLESS_SHA") MODE=r8q_patched_v38_rootless ;;
     "$R8Q_PATCHED_V37_SHA") MODE=r8q_patched_v37 ;;
     "$R8Q_PATCHED_V34_SHA") MODE=r8q_patched_v34 ;;
     "$R8Q_PATCHED_V33_SHA") MODE=r8q_patched_v33 ;;
@@ -329,18 +331,20 @@ handle_installed() {
     return 1
   fi
   case "$MODE" in
-    r8q_patched_v37|r8q_patched_v34|r8q_patched_v33|r8q_patched_v32|r8q_patched_pre_nd)
+    r8q_patched_v38_rootless|r8q_patched_v37|r8q_patched_v34|r8q_patched_v33|r8q_patched_v32|r8q_patched_pre_nd)
       log "installed_sha256_ok identity=$MODE status=supported"
       CUR_SDK=$(getprop ro.build.version.sdk 2>/dev/null)
       case "$CUR_SDK" in ''|*[!0-9]*) CUR_SDK=0 ;; esac
       if [ "$CUR_SDK" -gt 0 ] && [ "$CUR_SDK" -lt 37 ]; then
         log "apk_branch_warn rom_sdk=$CUR_SDK apk_minsdk=37 use_oneui8_apk_branch"
       fi
-      CUR_M=$(getprop ro.product.product.name 2>/dev/null)
-      case "$CUR_M" in
-        *dm1q*) ;;
-        *) log "model_note=r8q_apk_targets_dm1q_feature_xml current=${CUR_M:-empty} set_FORCE_MODEL_dm1qxxx_if_needed" ;;
-      esac
+      if [ "$MODE" != "r8q_patched_v38_rootless" ]; then
+        CUR_M=$(getprop ro.product.product.name 2>/dev/null)
+        case "$CUR_M" in
+          *dm1q*) ;;
+          *) log "model_note=r8q_apk_targets_dm1q_feature_xml current=${CUR_M:-empty} set_FORCE_MODEL_dm1qxxx_if_needed" ;;
+        esac
+      fi
       ;;
     official)
       log "installed_apk_unsupported identity=official reason=missing_r8q_patches_install_companion_apk"
@@ -349,7 +353,7 @@ handle_installed() {
       log "installed_apk_unsupported identity=morphe_patches_1.2.0 reason=missing_r8q_patches_install_companion_apk"
       ;;
     *)
-      log "installed_sha256_mismatch actual=$CUR_SHA status=unknown_apk expected_v37=$R8Q_PATCHED_V37_SHA expected_v34=$R8Q_PATCHED_V34_SHA expected_v33=$R8Q_PATCHED_V33_SHA expected_v32=$R8Q_PATCHED_V32_SHA"
+      log "installed_sha256_mismatch actual=$CUR_SHA status=unknown_apk expected_v38_rootless=$R8Q_PATCHED_V38_ROOTLESS_SHA expected_v37=$R8Q_PATCHED_V37_SHA expected_v34=$R8Q_PATCHED_V34_SHA expected_v33=$R8Q_PATCHED_V33_SHA expected_v32=$R8Q_PATCHED_V32_SHA"
       ;;
   esac
   unmount_legacy
@@ -361,7 +365,7 @@ apply_policy
 wait_boot
 apply_model_prop
 check_ff_after_boot
-log "boot_ok version=v1.0.2 mgr=$(detect_root_mgr) model=$(getprop ro.product.product.name 2>/dev/null) policy_fail=$POLICY_FAIL"
+log "boot_ok version=v1.0.3-alpha mgr=$(detect_root_mgr) model=$(getprop ro.product.product.name 2>/dev/null) policy_fail=$POLICY_FAIL"
 
 handle_installed
 

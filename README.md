@@ -8,10 +8,17 @@ Makes **Samsung Expert RAW** work on the **Galaxy S20 FE 5G (`r8q`)** running On
 
 ## How to Install
 1. **Be on a One UI ROM with root** — a One UI 9.x custom ROM for the S20 FE 5G (`r8q`), rooted with KernelSU, BakaSU, ReSukiSU, APatch, or Magisk *(One UI 8.x, APatch, and Magisk paths are included but untested)*.
-2. **Download and install the Expert RAW application** — [ExpertRAW_6.0.02.8_r8q_v3.7 (Pixeldrain)](https://pixeldrain.com/u/Bu3eBTfx) *(One UI 9.x / Android 17 · SHA-256: `FA092F78C02288B37A1A98B4B4623A2242CE9CEE7F754577A3FFC7DFF8875FA5` · keep **Disable post-processing OFF** in Expert RAW Settings)*. Previous `v3.4` ([Pixeldrain](https://pixeldrain.com/u/7aNEV9mR)) also works. One UI 8.x requires a separate One UI 8.x build.
+2. **Download and install the Expert RAW application** — [ExpertRAW_6.0.02.8_r8q_v3.7 (Pixeldrain)](https://pixeldrain.com/u/Bu3eBTfx) *(One UI 9.x / Android 17 · SHA-256: `FA092F78C02288B37A1A98B4B4623A2242CE9CEE7F754577A3FFC7DFF8875FA5` · keep **Disable post-processing OFF** in Expert RAW Settings)*. Alpha builds also recognize **`v3.8_rootless`** *(SHA-256: `25E21F680062B850E7CC4256333AB59E607AE334C7B049E9FFA8905CF82B55AC` — reads `ro.product.system.name` so `ro.product.product.name=r8qxx` stays untouched; upload link pending)*. Previous `v3.4` ([Pixeldrain](https://pixeldrain.com/u/7aNEV9mR)) also works. One UI 8.x requires a separate One UI 8.x build.
 3. **Flash the module from [Releases](../../releases)** — download the `.zip` file, flash it in your root manager, and **reboot**. *(Remove any older `expertraw_r8q_fix` test module first.)*
 
 To revert completely, disable or uninstall the module in your root manager and reboot.
+
+## Rootless ROM & Seamless Lens-Switch Kernel Work (Upstream PRs)
+Two upstream PRs for **Raito ROM (`r8q`)** aim to make Expert RAW work **without root/modules** and reduce the harsh physical lens-switch click/clank (`1× ↔ 3×`, physical IDs `0 ↔ 52`):
+- **ROM plumbing (`s20fe-oneui9` PR #8):** https://github.com/YatogamiRaito/s20fe-oneui9/pull/8 — sets `SEC_FLOATING_FEATURE_CAMERA_CONFIG_GALAXYRAW_PLATFORM_VERSION=17.06.01` in `target/r8q/sff.sh` and runs `patch_chi_mfev.py` at build time in `target/r8q/patches/camera/customize.sh`. Once merged, users only need to sideload `v3.8_rootless` (**no root module required**).
+- **Kernel seamless transition (`s20fe-kernel` PR #3):** https://github.com/YatogamiRaito/s20fe-kernel/pull/3 — adds a 3 s `cam_ois` power-down grace window and couples `qcom,actuator0` / `qcom,actuator2` AF VCM power-down to active rear OIS (capped at 60 s), substantially reducing the harsh `1× ↔ 3×` mechanical clank when switching physical cameras. *(Live-verified on `SM-G781B`, `CONFIG_SAMSUNG_OIS_MCU_STM32=y`; `RUMBA_S4` and US/CA boards untested.)*
+
+> On `s20fe-oneui9`, `/data/sec/camera/galaxyraw`, `/data/sec/log`, and `sepolicy.rule` proved unnecessary for the re-signed `untrusted_app` companion APK (zero AVC denials; dirs never created or accessed). They remain in the module only for legacy/official compatibility.
 
 ## Screenshots
 | Viewfinder | Labs Menu | Virtual Aperture | ND Filter | Astrophoto |

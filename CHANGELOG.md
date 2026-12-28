@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.3-alpha — 2026-12-28
+- **Rootless companion APK `v3.8_rootless` support (`service.sh`):** Added `R8Q_PATCHED_V38_ROOTLESS_SHA` (`25e21f680062b850e7cc4256333ab59e607ae334c7b049e9ffa8905cf82b55ac`). Replaces `"ro.product.product.name"` with `"ro.product.system.name"` in `Ly4/e;->f` (`classes3.dex`) so `s20fe-oneui9`'s `/product/etc/build.prop` (`r8qxx`) stays untouched and `dm1qxxx` is read natively from `/system/build.prop`. Suppresses `model_note` for `v3.8_rootless`.
+- **Upstream rootless ROM integration (`s20fe-oneui9` PR #8):** Documented the minimal build-time ROM plumbing (`target/r8q/sff.sh` + `target/r8q/patches/camera/patch_chi_mfev.py` in `customize.sh`), live-verified on `SM-G781B` with `expertraw_r8q` disabled (no `resetprop`, no `sepolicy.rule`, no `/data/sec` dirs, zero `galaxyraw`/`sec_data_file` AVC denials, normal DNG+JPG capture).
+- **Seamless lens switching kernel fix (`s20fe-kernel` PR #3):** Referenced the two-commit kernel grace-window PR (`cam_ois` 3 s + `cam_actuator` coupled to `cam_ois_is_active()` with 60 s idle cap) that substantially reduces the harsh `1× ↔ 3×` physical lens-switch click/clank (`SM-G781B` verified; `RUMBA_S4` and US/CA boards untested).
+- Updated version strings across `module.prop`, `customize.sh`, `post-fs-data.sh`, and `service.sh`.
+
 ## v1.0.2 — 2026-12-28
 Promotes `v1.0.1-alpha` and `v1.0.2-alpha` to stable after cold-boot verification on `r8q` (Raito ROM, BakaSU) and user confirmation of `fullaodenable` coexistence.
 - **Automatic `floating_feature.xml` coexistence (`post-mount.sh`)** + `service.sh` `mounted_pm:*` validation.
