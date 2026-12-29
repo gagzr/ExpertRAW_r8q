@@ -3,7 +3,7 @@
 Makes Samsung Expert RAW work on the Galaxy S20 FE 5G (`r8q`) running One UI 8–9.x custom ROMs.
 
 [![Latest release](https://img.shields.io/github/v/release/gagzr/ExpertRAW_r8q)](https://github.com/gagzr/ExpertRAW_r8q/releases)
-[![License](https://img.shields.io/github/license/gagzr/ExpertRAW_r8q)](LICENSE)
+
 
 ---
 
